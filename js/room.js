@@ -40,7 +40,7 @@
 
     open(id) {
       if (this.closed) return;
-      const peer = new Peer(id, { ...CONFIG.peer, config: { iceServers: CONFIG.iceServers } });
+      const peer = new Peer(id, { ...CONFIG.peer, ...(CONFIG.iceServers ? { config: { iceServers: CONFIG.iceServers } } : {}) });
       this.peer = peer;
       const isHost = id === this.hostId;
       peer.on("open", () => {

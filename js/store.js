@@ -5,16 +5,19 @@
   let state;
   try { state = { ...empty, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { state = { ...empty }; }
 
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode */ } };
+  // The signed-in person is kept per tab, so a tutor and a student can be tested side by side.
+  try { const u = sessionStorage.getItem("zetinar.user"); if (u) state.user = JSON.parse(u); } catch { /* storage blocked */ }
+
+  const save = () => { try { sessionStorage.setItem("zetinar.user", JSON.stringify(state.user)); localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode */ } };
   const roomId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
 
   window.Store = {
     get: () => state,
     roomId,
-    signIn(name, email) {
+    signIn({ name, email, role, tutorId }) {
       // The free trial is granted once per email in this browser.
       if (!state.user || state.user.email !== email) state = { ...empty, leads: state.leads, credits: 1 };
-      state.user = { name, email };
+      state.user = { name, email, role, tutorId };
       save();
     },
     signOut() { state.user = null; save(); },
@@ -36,9 +39,11 @@
       save();
     },
     finish(id, share, seconds) {
-      const l = state.lessons.find(x => x.id === id);
+      let l = state.lessons.find(x => x.id === id);
+      // Lessons started from the live room have no booking.
+      if (!l) { l = { id, at: Date.now() - seconds * 1000, status: "live" }; state.lessons.push(l); }
       // A short rejoin must not overwrite the result of the real lesson.
-      if (!l || (l.status === "done" && l.seconds >= seconds)) return;
+      if (l.status === "done" && l.seconds >= seconds) return;
       Object.assign(l, { status: "done", share, seconds });
       save();
     }

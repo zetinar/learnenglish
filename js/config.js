@@ -14,8 +14,12 @@ window.CONFIG = {
   // Own server: { host: "peer.example.com", port: 443, path: "/", secure: true }
   peer: {},
 
-  // Add a TURN server here for users behind strict corporate or mobile networks.
-  iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+  // Visitors with the same name here meet in the same live room.
+  lobby: "main",
+
+  // null: the shared STUN and TURN servers that PeerJS ships with. For real use,
+  // put your own here: [{ urls: "turn:...", username: "...", credential: "..." }]
+  iceServers: null,
 
   // Placeholder prices in TRY.
   packages: [

@@ -8,6 +8,8 @@
   const when = t => new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(t);
   const clock = s => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
   const tutor = id => DATA.tutors.find(t => t.id === id) || { name: "Tutor" };
+  const role = () => Store.get().user?.role === "tutor" ? "tutor" : "student";
+  let autoJoin = "";
   let cleanup = null, pending = null, toastTimer;
 
   const toast = msg => {
@@ -17,11 +19,30 @@
     toastTimer = setTimeout(() => { toastEl.className = ""; }, 4000);
   };
   const go = hash => { if (location.hash === `#${hash}`) render(); else location.hash = hash; };
-  const openDialog = html => { dialog.innerHTML = `<button class="x" data-act="close">Close</button>${html}`; if (!dialog.open) dialog.showModal(); };
+  const openDialog = (html, wide = false) => { dialog.className = wide ? "wide" : ""; dialog.innerHTML = `<button class="x" data-act="close">Close</button>${html}`; if (!dialog.open) dialog.showModal(); dialog.scrollTop = 0; };
   const roomLink = id => `${location.href.split("#")[0]}#lesson-${id}`;
   const copy = async text => {
     try { await navigator.clipboard.writeText(text); toast("Lesson link copied"); }
     catch { openDialog(`<h2>Lesson link</h2><input readonly value="${esc(text)}" aria-label="Lesson link">`); }
+  };
+
+  const size = n => n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+  const kind = d => d.file ? (Docs.ext(d.name) === "html" ? "Worksheet" : Docs.ext(d.name).toUpperCase()) : `${Docs.ext(d.name).toUpperCase()}, ${size(d.size)}`;
+  const docList = (docs, extra = () => "") => `<ul class="docs">${docs.map(d => `<li><button class="doc" data-act="view" data-id="${d.id}"><b>${esc(d.title)}</b><span>${esc(kind(d))}</span></button>${extra(d)}</li>`).join("")}</ul>`;
+
+  // ---------- Document viewer ----------
+  const viewDoc = async id => {
+    const d = Docs.get(id);
+    if (!d) return toast("This document is no longer available.");
+    const url = esc(Docs.url(d)), e = Docs.ext(d.name), title = esc(d.title);
+    const text = e === "txt" && d.blob ? await d.blob.text() : "";
+    const body = /^(png|jpe?g|webp|gif)$/.test(e) ? `<img src="${url}" alt="${title}">`
+      : e === "mp3" ? `<audio controls src="${url}"></audio>`
+      : text ? `<pre>${esc(text)}</pre>`
+      : /^(pdf|html|txt)$/.test(e) ? `<iframe src="${url}" title="${title}"></iframe>`
+      : "<p>This file type can't be shown here. Download it to open it.</p>";
+    const inRoom = document.body.classList.contains("inroom");
+    openDialog(`<h2>${title}</h2><div class="viewer">${body}</div><p class="row">${d.file ? `<a class="btn" href="${url}" target="_blank" rel="noopener">Open in a new tab</a>` : `<a class="btn" href="${url}" download="${esc(d.name)}">Download</a>`}${d.tutorId && !inRoom && location.hash === "#tutors" ? `<button class="btn" data-act="book" data-id="${d.tutorId}">Back to times</button>` : ""}</p>`, true);
   };
 
   // ---------- Shell ----------
@@ -30,12 +51,12 @@
     $("#top").innerHTML = `
       <a class="logo" href="#home"><i></i>${esc(CONFIG.brand)}</a>
       <nav aria-label="Main menu">
-        <a href="#tutors">Tutors</a><a href="#packages">Packages</a><a href="#test">Level test</a><a href="#cards">Flashcards</a>
+        <a href="#live">Live room</a><a href="#tutors">Tutors</a><a href="#packages">Packages</a><a href="#test">Level test</a><a href="#cards">Flashcards</a>${user && role() === "tutor" ? `<a href="#teach">My documents</a>` : ""}
       </nav>
       ${user ? `<a class="btn small" href="#dashboard">Dashboard</a>` : `<button class="btn small" data-act="signin">Log in / Sign up</button>`}`;
     $("#foot").innerHTML = `
       <div class="wrap"><strong>${esc(CONFIG.brand)} ${esc(CONFIG.product)}</strong>
-      <nav aria-label="Footer menu"><a href="#tutors">Tutors</a><a href="#packages">Packages</a><a href="#test">Level test</a><a href="#cards">Flashcards</a><a href="#dashboard">Dashboard</a>
+      <nav aria-label="Footer menu"><a href="#live">Live room</a><a href="#tutors">Tutors</a><a href="#packages">Packages</a><a href="#test">Level test</a><a href="#cards">Flashcards</a><a href="#dashboard">Dashboard</a><a href="#teach">For tutors</a>
       ${CONFIG.whatsapp ? `<a href="https://wa.me/${encodeURIComponent(CONFIG.whatsapp)}" rel="noopener">WhatsApp</a>` : ""}</nav>
       <p>Draft version. Tutors and prices are samples, and no payment is taken.</p></div>`;
   };
@@ -49,7 +70,7 @@
     <section class="hero"><div class="wrap">
       <h1>A 20-minute lesson where you do most of the talking</h1>
       <p class="lead">One-on-one English speaking lessons over video. See live how much each of you is speaking.</p>
-      <p class="row"><a class="btn hot" href="#tutors">Book a free trial lesson</a><a class="btn line" href="#test">Check your level</a></p>
+      <p class="row"><a class="btn hot" href="#live">See who is live now</a><a class="btn line" href="#tutors">Book a lesson</a><a class="btn line" href="#test">Check your level</a></p>
       <figure class="score" aria-label="Sample lesson timeline">
         <blockquote id="say" lang="en"></blockquote>
         <div class="lanes"><span>You</span><div class="lane">${lane("s")}</div><span>Tutor</span><div class="lane">${lane("t")}</div><span></span><div class="ruler"><b>0 min</b><b>5</b><b>10</b><b>15</b><b>20 min</b></div></div>
@@ -100,7 +121,7 @@
     const list = DATA.tutors.filter(t => !focus || t.focus.includes(focus));
     main.innerHTML = `<section class="wrap page"><h1>Tutors</h1><p class="lead">These profiles are samples. Times are shown in your own time zone.</p>
       <div class="chips" role="group" aria-label="Filter by goal"><button data-act="focus" data-focus="" aria-pressed="${!focus}">All</button>${Object.entries(DATA.focuses).map(([k, v]) => `<button data-act="focus" data-focus="${k}" aria-pressed="${focus === k}">${v}</button>`).join("")}</div>
-      <div class="people">${list.map(t => `<article><div class="face f${t.id}" aria-hidden="true">${esc(t.name.slice(-1))}</div><h2>${esc(t.name)}</h2><p class="mute">${esc(t.from)}</p><p>${esc(t.bio)}</p><p class="tags">${t.focus.map(f => DATA.focuses[f]).join(", ")}</p><button class="btn" data-act="book" data-id="${t.id}">Choose a time</button></article>`).join("")}</div></section>`;
+      <div class="people">${list.map(t => `<article><div class="face f${t.id}" aria-hidden="true">${esc(t.name.slice(-1))}</div><h2>${esc(t.name)}</h2><p class="mute">${esc(t.from)}</p><p>${esc(t.bio)}</p><p class="tags">${t.focus.map(f => DATA.focuses[f]).join(", ")}</p><div class="row"><button class="btn" data-act="book" data-id="${t.id}">Choose a time</button><button class="btn plain" data-act="book" data-id="${t.id}">${Docs.forTutor(t.id).length} document${Docs.forTutor(t.id).length === 1 ? "" : "s"}</button></div></article>`).join("")}</div></section>`;
   };
 
   const slots = (t, day) => t.off.includes(day.getDay()) ? [] : t.hours.flatMap(h => [0, 30].map(m => new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m).getTime()))
@@ -113,20 +134,54 @@
     const free = slots(t, all[d]);
     openDialog(`<h2>${esc(t.name)}</h2><p>Choose a day and time. Lessons last ${CONFIG.lessonMinutes} minutes.</p>
       <div class="chips">${all.map((x, i) => `<button data-act="day" data-id="${id}" data-d="${i}" aria-pressed="${i === d}">${new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric" }).format(x)}</button>`).join("")}</div>
-      <div class="slots">${free.map(x => `<button data-act="slot" data-id="${id}" data-at="${x}">${new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(x)}</button>`).join("") || "<p>No open slots on this day. Try another one.</p>"}</div>`);
+      <div class="slots">${free.map(x => `<button data-act="slot" data-id="${id}" data-at="${x}">${new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(x)}</button>`).join("") || "<p>No open slots on this day. Try another one.</p>"}</div>
+      <h3 class="dochead">Documents from this tutor</h3>${Docs.forTutor(id).length ? docList(Docs.forTutor(id)) : "<p>No documents yet.</p>"}
+      <p class="mute">Are you this tutor? <a href="#teach" data-act="teachas" data-id="${id}">Add documents</a></p>`);
   };
 
-  const signIn = why => openDialog(`<form data-form="signin"><h2>Log in or sign up</h2><p>${esc(why || "New accounts get one free trial lesson.")}</p>
+  const signIn = (why, asTutor = false) => openDialog(`<form data-form="signin"><h2>Log in or sign up</h2><p>${esc(why || "Choose how you want to join.")}</p>
+    <fieldset class="roles"><legend>I am a</legend><label><input id="s-st" type="radio" name="role" value="student"${asTutor ? "" : " checked"}> Student</label><label><input id="s-tu" type="radio" name="role" value="tutor"${asTutor ? " checked" : ""}> Tutor</label></fieldset>
+    <label class="for-tutor">Tutor profile<select id="s-prof" name="tutorId">${DATA.tutors.map(t => `<option value="${t.id}">${esc(t.name)}, ${esc(t.from)}</option>`).join("")}</select></label>
     <label>Full name<input id="s-name" name="name" autocomplete="name" required maxlength="80"></label><label>Email<input id="s-mail" name="email" type="email" autocomplete="email" required></label>
     <button class="btn hot">Continue</button><p class="mute">This draft has no passwords. Your details stay in this browser only.</p></form>`);
 
   const book = (id, at) => {
     const s = Store.get();
     if (!s.user) { pending = () => book(id, at); return signIn("Enter your name and email to book this time."); }
+    if (role() === "tutor") return toast("Log in as a student to book a lesson.");
     if (s.credits < 1) { dialog.close(); toast("You have no lesson credits left. Choose a package."); return go("packages"); }
     const lesson = Store.book(id, at);
     if (!lesson) return toast("You already have a lesson at this time.");
     openDialog(`<h2>Your lesson is booked</h2><p>${esc(tutor(id).name)}, ${when(at)}</p><p>Share the link with your tutor. You both join from the same link.</p><p class="row"><button class="btn hot" data-act="copy" data-id="${lesson.id}">Copy link</button><a class="btn" href="#dashboard">Go to dashboard</a></p>`);
+  };
+
+  // ---------- Tutor documents ----------
+  let teachId = DATA.tutors.some(t => t.id === Store.get().teachId) ? Store.get().teachId : DATA.tutors[0].id;
+  const setTeacher = id => { teachId = id; Store.set({ teachId: id }); };
+  const teach = () => {
+    const docs = Docs.forTutor(teachId);
+    main.innerHTML = `<section class="wrap page narrow"><h1>Your documents</h1><p class="lead">Upload worksheets, slides or audio. They appear next to your available times and in your lesson room.</p>
+      <label>Tutor profile<select id="t-who">${DATA.tutors.map(t => `<option value="${t.id}"${t.id === teachId ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>
+      <label class="drop" id="drop"><b>Choose files or drop them here</b><span>PDF, Word, PowerPoint, Excel, images, text or MP3, up to 20 MB each</span><input id="t-files" type="file" multiple accept="${Docs.accept}"></label>
+      <p class="notice"><b>Draft:</b> uploads are stored in this browser. Students on other devices get them when you share them in the lesson room.</p>
+      <h2>${esc(tutor(teachId).name)}</h2>${docs.length ? docList(docs, d => d.file ? `<span class="mute">Visible to everyone</span>` : `<button class="btn small" data-act="deldoc" data-id="${d.id}" aria-label="Delete ${esc(d.title)}">Delete</button>`) : "<p>No documents yet.</p>"}</section>`;
+    $("#t-who").onchange = e => { setTeacher(e.target.value); teach(); $("#t-who").focus(); };
+    $("#t-files").onchange = e => upload(e.target.files);
+    const drop = $("#drop");
+    drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+    drop.ondragleave = () => drop.classList.remove("over");
+    drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); upload(e.dataTransfer.files); };
+  };
+  const upload = async files => {
+    const errors = [], owner = teachId;
+    let added = 0;
+    for (const f of [...files]) {
+      const bad = Docs.check(f.name, f.size);
+      if (bad) { errors.push(bad); continue; }
+      try { await Docs.add(f.name, f, { tutorId: owner }); added++; } catch { errors.push(`${f.name}: could not be saved. This browser's storage may be full.`); }
+    }
+    if (location.hash === "#teach") teach();
+    toast([added && `${added} document${added === 1 ? "" : "s"} added.`, ...errors].filter(Boolean).join(" "));
   };
 
   // ---------- Packages ----------
@@ -182,22 +237,113 @@
       main.innerHTML = `<section class="wrap page narrow"><h1>Dashboard</h1><p class="lead">Log in to see your lessons.</p><button class="btn hot" data-act="signin">Log in / Sign up</button></section>`;
       return;
     }
+    if (role() === "tutor") {
+      main.innerHTML = `<section class="wrap page narrow"><h1>Hello ${esc(s.user.name.split(" ")[0])}</h1><p class="lead">You are logged in as a tutor with the profile ${esc(tutor(s.user.tutorId).name)}.</p><p class="row"><a class="btn hot" href="#live">Go live</a><a class="btn" href="#teach">My documents</a><button class="btn" data-act="signout">Log out</button></p></section>`;
+      return;
+    }
     const next = s.lessons.filter(l => l.status === "booked").sort((a, b) => a.at - b.at), done = s.lessons.filter(l => l.status === "done");
     main.innerHTML = `<section class="wrap page"><h1>Hello ${esc(s.user.name.split(" ")[0])}</h1>
       <dl class="facts"><div><dt>Lessons left</dt><dd>${s.credits}</dd></div><div><dt>Level</dt><dd>${s.level || `<a href="#test">Take the test</a>`}</dd></div><div><dt>Completed</dt><dd>${done.length}</dd></div></dl>
       <h2>Upcoming lessons</h2>${next.map(l => `<article class="lesson"><div><h3>${when(l.at)}</h3><p class="mute">${esc(tutor(l.tutorId).name)}</p></div><p class="row"><a class="btn hot" href="#lesson-${l.id}">Join lesson</a><button class="btn" data-act="copy" data-id="${l.id}">Copy link</button><button class="btn" data-act="cancel" data-id="${l.id}">Cancel</button></p></article>`).join("") || `<p>You have no lessons booked. <a href="#tutors">Choose a tutor</a></p>`}
       <h2>Your speaking share</h2>${done.map(l => `<div class="hist"><span>${when(l.at)}</span><div class="split"><i style="width:${l.share}%"></i></div><b>${l.share}%</b></div>`).join("") || "<p>This appears after your first lesson.</p>"}
-      <p class="row end"><button class="btn" data-act="quick">Open a test room now</button><button class="btn" data-act="signout">Log out</button></p></section>`;
+      <h2>Documents from lessons</h2>${Docs.received().length ? docList(Docs.received(), d => `<button class="btn small" data-act="deldoc" data-id="${d.id}" aria-label="Delete ${esc(d.title)}">Delete</button>`) : "<p>Files your tutor shares in a lesson are saved here.</p>"}
+      <p class="row end"><a class="btn hot" href="#live">Open the live room</a><button class="btn" data-act="quick">Room with a link</button><button class="btn" data-act="signout">Log out</button></p></section>`;
   };
+
+  // ---------- Live room ----------
+  let outgoing = null, incoming = null, ring = 0;
+  const pageTitle = document.title;
+  const liveRoom = () => {
+    const { user } = Store.get();
+    if (!user) {
+      main.innerHTML = `<section class="wrap page narrow"><h1>Live room</h1><p class="lead">See which tutors are online and start a lesson with one click. Log in as a student or a tutor to go in.</p><button class="btn hot" data-act="signin">Log in / Sign up</button></section>`;
+      return;
+    }
+    main.innerHTML = `<section class="wrap page"><h1>Live room</h1><p class="lead">${role() === "tutor" ? "Students can see you and call you. Keep this site open to stay online." : "Choose a tutor who is online. Your video lesson starts when they accept."}</p>
+      <div class="me"><i id="dot"></i><p id="net" role="status"></p><button class="btn small" data-act="offline">Go offline</button></div><div id="folk"></div></section>`;
+    Lobby.start({ name: user.name.slice(0, 40), role: role(), tutorId: user.tutorId || "" }, { change: lobbyChanged, message: lobbyMessage });
+    drawLobby();
+  };
+  const drawLobby = () => {
+    if (!$("#folk")) return;
+    const user = Store.get().user, on = Lobby.state === "on";
+    $("#dot").className = Lobby.state;
+    $("#net").textContent = on ? `You are online as ${user.name}, ${role()}` : Lobby.state === "offline" ? "Can't reach the live room, trying again" : "Connecting to the live room";
+    const tutors = Lobby.others.filter(m => m.role === "tutor"), students = Lobby.others.filter(m => m.role !== "tutor");
+    const badge = m => `<span class="badge ${m.status === "busy" ? "busy" : ""}">${m.status === "busy" ? "In a lesson" : "Online"}</span>`;
+    const card = m => { const t = DATA.tutors.find(x => x.id === m.tutorId); return `<article><div class="row"><div class="face f${t ? t.id : ""}" aria-hidden="true">${esc(m.name.slice(0, 1).toUpperCase())}</div>${badge(m)}</div><h3>${esc(m.name)}</h3><p class="mute">${esc(t ? t.from : "Tutor")}</p><p>${esc(t ? t.bio : "")}</p>${role() === "student" ? `<button class="btn hot" data-act="call" data-id="${esc(m.id)}"${m.status === "busy" ? " disabled" : ""}>Connect now</button>` : ""}</article>`; };
+    const html = !on ? "" : `<h2>Tutors online</h2>${tutors.length ? `<div class="people">${tutors.map(card).join("")}</div>` : `<p>${role() === "tutor" ? "No other tutors are online." : "No tutor is online right now. This list updates by itself."}</p>`}
+      <h2>Students online</h2>${students.length ? `<ul class="docs">${students.map(m => `<li class="folk"><b>${esc(m.name)}</b>${badge(m)}</li>`).join("")}</ul>` : "<p>No other students are online.</p>"}`;
+    if ($("#folk").dataset.html !== html) { $("#folk").dataset.html = html; $("#folk").innerHTML = html; }
+  };
+  const lobbyChanged = () => {
+    drawLobby();
+    if (Lobby.state !== "on") return;
+    const here = id => Lobby.others.some(m => m.id === id);
+    if (outgoing && !here(outgoing.to)) { endCall(); toast("The tutor went offline."); }
+    if (incoming && !here(incoming.from.id)) { endCall(); toast("The student went offline."); }
+  };
+  const endCall = () => {
+    clearTimeout(outgoing?.timer);
+    clearInterval(ring);
+    outgoing = incoming = null;
+    document.title = pageTitle;
+    if (dialog.open && dialog.dataset.call) dialog.close();
+    delete dialog.dataset.call;
+  };
+  const enterRoom = id => { endCall(); autoJoin = id; go(`lesson-${id}`); };
+  const callTutor = id => {
+    const m = Lobby.others.find(x => x.id === id);
+    if (!m || outgoing || incoming) return;
+    const roomId = Store.roomId();
+    if (!Lobby.send(id, { k: "call", room: roomId })) return toast("The connection dropped. Try again in a moment.");
+    outgoing = { to: id, room: roomId, timer: setTimeout(() => { Lobby.send(id, { k: "cancel" }); endCall(); toast(`${m.name} did not answer.`); }, 30000) };
+    openDialog(`<h2>Calling ${esc(m.name)}</h2><p>Your camera and microphone turn on when the tutor accepts.</p><button class="btn" data-act="close">Cancel call</button>`);
+    dialog.dataset.call = "out";
+  };
+  const acceptCall = () => {
+    if (!incoming) return;
+    const { from, room: id } = incoming;
+    if (!Lobby.send(from.id, { k: "accept", room: id })) return toast("The connection dropped. Try again in a moment.");
+    enterRoom(id);
+  };
+  const beep = () => {
+    try {
+      const a = new AudioContext(), o = a.createOscillator(), g = a.createGain();
+      g.gain.value = .08; o.frequency.value = 660; o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + .25); o.onended = () => a.close();
+    } catch { /* no sound available */ }
+  };
+  const lobbyMessage = (from, msg) => {
+    if (msg.k === "call" && /^[a-z0-9]{12}$/.test(msg.room)) {
+      if (role() !== "tutor" || incoming || outgoing || document.body.classList.contains("inroom")) return Lobby.send(from.id, { k: "decline", busy: true });
+      incoming = { from, room: msg.room };
+      openDialog(`<h2>${esc(from.name)} is calling</h2><p>Accept to start the video lesson. Your camera and microphone turn on.</p><p class="row"><button class="btn hot" data-act="accept">Accept</button><button class="btn" data-act="close">Decline</button></p>`);
+      dialog.dataset.call = "in";
+      document.title = `${from.name} is calling`;
+      beep();
+      ring = setInterval(beep, 2000);
+    }
+    if (msg.k === "cancel" && incoming?.from.id === from.id) { endCall(); toast(`${from.name} cancelled the call.`); }
+    if (outgoing?.to !== from.id) return;
+    if (msg.k === "accept" && msg.room === outgoing.room) enterRoom(outgoing.room);
+    if (msg.k === "decline") { endCall(); toast(msg.busy ? `${from.name} is busy right now.` : `${from.name} can't take the call right now.`); }
+  };
+  // Closing the call window in any way cancels or declines the call.
+  dialog.addEventListener("close", () => {
+    if (!dialog.dataset.call) return;
+    if (outgoing) Lobby.send(outgoing.to, { k: "cancel" });
+    if (incoming) Lobby.send(incoming.from.id, { k: "decline" });
+    endCall();
+  });
 
   // ---------- Lesson room ----------
   const room = async id => {
     let live = null, dead = false, media = null;
-    cleanup = () => { dead = true; document.body.classList.remove("inroom"); if (live) live.close(); else media?.stream.getTracks().forEach(t => t.stop()); };
+    cleanup = () => { dead = true; Lobby.status("free"); document.body.classList.remove("inroom"); if (live) live.close(); else media?.stream.getTracks().forEach(t => t.stop()); };
     document.body.classList.add("inroom");
     main.innerHTML = `<section class="lobby"><div class="view"><video id="pre" autoplay muted playsinline></video><p id="note">Waiting for camera and microphone permission</p></div>
       <form data-room="join"><h1>Get ready for your lesson</h1><label>Your name<input id="r-name" name="name" required maxlength="40" value="${esc(Store.get().user?.name || "")}"></label>
-      <fieldset><legend>Your role</legend><label><input id="r-s" type="radio" name="role" value="student" checked> Student</label><label><input id="r-t" type="radio" name="role" value="tutor"> Tutor</label></fieldset>
+      <fieldset><legend>Your role</legend><label><input id="r-s" type="radio" name="role" value="student"${role() === "student" ? " checked" : ""}> Student</label><label><input id="r-t" type="radio" name="role" value="tutor"${role() === "tutor" ? " checked" : ""}> Tutor</label></fieldset>
       <button class="btn hot" disabled>Join lesson</button><a href="#dashboard">Go back</a></form></section>`;
     media = await LessonRoom.media();
     if (dead) return media.stream.getTracks().forEach(t => t.stop());
@@ -208,24 +354,27 @@
     form.onsubmit = e => { e.preventDefault(); const f = new FormData(form); join(f.get("name").trim() || "Guest", f.get("role")); };
 
     const join = (name, role) => {
+      Lobby.status("busy");
       let partner = role === "tutor" ? "Student" : "Tutor", last = null;
       main.innerHTML = `<section class="room">
         <div class="stage"><video id="far" autoplay playsinline></video><div class="wait" id="wait"><p id="status">Connecting</p><button class="btn hot" data-act="copy" data-id="${esc(id)}">Copy lesson link</button></div><video id="near" autoplay muted playsinline></video><span class="who" id="far-name"></span></div>
-        <aside><div class="topic"><h2>Topic card</h2><p id="prompt" lang="en">${esc(DATA.prompts[0])}</p><button class="btn" id="next">New topic</button></div>
+        <aside><div class="topic"><h2>Topic card</h2><p id="prompt" lang="en">${esc(DATA.prompts[0])}</p><div class="row"><button class="btn" id="next">New topic</button>${role === "tutor" ? `<button class="btn" id="share">Share document</button>` : ""}</div></div>
           <div class="chat"><div id="log" aria-live="polite"></div><form id="chat"><input id="c-text" aria-label="Message" placeholder="Type a message" autocomplete="off" maxlength="1000"><button class="btn">Send</button></form></div></aside>
         <div class="ctrl"><div class="meter"><span>You <b id="mine">0</b></span><div class="split"><i id="cut" style="width:50%"></i></div><span><b id="theirs">0</b> Partner</span></div>
           <time id="time">00:00</time><p class="row"><button class="btn" id="mic" aria-pressed="true">Microphone on</button><button class="btn" id="cam" aria-pressed="true">Camera on</button><button class="btn" id="scr">Share screen</button><button class="btn stop" id="leave">End lesson</button></p></div></section>`;
       $("#near").srcObject = media.stream;
       const say = (who, text, mine) => { const p = document.createElement("p"); if (mine) p.className = "mine"; const b = document.createElement("b"); b.textContent = who; p.append(b, text); $("#log").append(p); p.scrollIntoView({ block: "nearest" }); };
+      const sayDoc = (who, d, mine) => { say(who, "", mine); const b = document.createElement("button"); b.className = "doc"; b.dataset.act = "view"; b.dataset.id = d.id; const t = document.createElement("b"); t.textContent = d.title; const k = document.createElement("span"); k.textContent = kind(d); b.append(t, k); $("#log").lastElementChild.append(b); b.scrollIntoView({ block: "nearest" }); };
       const status = { waiting: "Waiting for your partner", connecting: "Connecting", offline: "Can't reach the connection server, trying again" };
 
       live = new LessonRoom(id, name, role, media.stream, {
-        status: s => { if (!dead) { $("#wait").hidden = s === "live" || !!live?.connected; if (status[s]) $("#status").textContent = status[s]; } },
+        status: s => { if (!dead) { if (s === "live") status.waiting = "Your partner left. You can wait here or end the lesson."; $("#wait").hidden = s === "live" || !!live?.connected; if (status[s]) $("#status").textContent = status[s]; } },
         remote: s => { if (!dead) { $("#far").srcObject = s; $("#far-name").textContent = s ? partner : ""; } },
         message: m => {
           if (dead) return;
           if (m.type === "hello") { partner = String(m.name || partner).slice(0, 40); $("#far-name").textContent = partner; }
           if (m.type === "chat") say(partner, String(m.text).slice(0, 1000));
+          if (m.type === "doc") receive(m);
           if (m.type === "prompt" && DATA.prompts[m.i]) $("#prompt").textContent = DATA.prompts[m.i];
         },
         tick: t => {
@@ -242,6 +391,33 @@
         screenEnd: () => { if (!dead) $("#scr").textContent = "Share screen"; }
       });
 
+      const receive = async m => {
+        const file = String(m.name || "").slice(0, 120), from = partner;
+        // Worksheets that ship with the site are sent as a reference only.
+        const site = m.site && DATA.materials.some(x => x.file === m.site) && Docs.all().find(d => d.file === m.site);
+        if (site) return sayDoc(from, site);
+        const data = m.data instanceof ArrayBuffer || ArrayBuffer.isView(m.data) ? m.data : null;
+        if (!data || Docs.check(file, data.byteLength)) return;
+        try { const d = await Docs.add(file, data, { lessonId: id }); if (!dead) { sayDoc(from, d); toast(`${from} shared ${d.title}`); } }
+        catch { toast("A shared document could not be saved. This browser's storage may be full."); }
+      };
+      const sendDoc = async d => {
+        const msg = d.file ? { type: "doc", site: d.file } : { type: "doc", name: d.name, data: await d.blob.arrayBuffer() };
+        dialog.close();
+        if (!live.send(msg)) return toast("Your partner has not joined yet.");
+        sayDoc("You", d, true);
+      };
+      if ($("#share")) $("#share").onclick = () => {
+        const groups = DATA.tutors.map(t => [t, Docs.forTutor(t.id)]).filter(g => g[1].length).sort((a, b) => (b[0].id === teachId) - (a[0].id === teachId));
+        openDialog(`<h2>Share a document</h2><label class="drop"><b>Choose a file</b><span>Up to 20 MB</span><input id="r-file" type="file" accept="${Docs.accept}"></label>${groups.map(([t, docs]) => `<h3 class="dochead">${esc(t.name)}</h3><ul class="docs">${docs.map(d => `<li><button class="doc" data-send="${d.id}"><b>${esc(d.title)}</b><span>${esc(kind(d))}</span></button></li>`).join("")}</ul>`).join("")}`);
+        $$("[data-send]", dialog).forEach(b => { b.onclick = () => sendDoc(Docs.get(b.dataset.send)); });
+        $("#r-file").onchange = async e => {
+          const f = e.target.files[0], bad = f && Docs.check(f.name, f.size);
+          if (!f) return;
+          if (bad) return toast(bad);
+          try { sendDoc(await Docs.add(f.name, f, { tutorId: teachId })); } catch { toast("The file could not be saved. This browser's storage may be full."); }
+        };
+      };
       $("#chat").onsubmit = e => { e.preventDefault(); const box = $("#c-text"), text = box.value.trim(); if (!text) return; if (live.send({ type: "chat", text })) { say("You", text, true); box.value = ""; } else toast("Your partner has not joined yet."); };
       let pi = 0;
       $("#next").onclick = () => { pi = (pi + 1) % DATA.prompts.length; $("#prompt").textContent = DATA.prompts[pi]; live.send({ type: "prompt", i: pi }); };
@@ -258,16 +434,21 @@
         const pct = all ? Math.round(t.talk.me / all * 100) : 0;
         if (t.seconds && role === "student") Store.finish(id, pct, Math.round(t.seconds));
         cleanup(); cleanup = null;
-        main.innerHTML = `<section class="wrap page narrow"><h1>${all ? `You did ${pct}% of the talking` : "You left the lesson"}</h1>${all ? `<div class="split big"><i style="width:${pct}%"></i></div>` : ""}<p class="lead">${t.seconds ? `The lesson lasted ${clock(t.seconds)}.` : "Your partner did not join, so no lesson credit was used."}</p><p class="row"><a class="btn hot" href="#dashboard">Back to dashboard</a><button class="btn" data-act="rejoin">Rejoin lesson</button></p></section>`;
+        main.innerHTML = `<section class="wrap page narrow"><h1>${all ? `You did ${pct}% of the talking` : "You left the lesson"}</h1>${all ? `<div class="split big"><i style="width:${pct}%"></i></div>` : ""}<p class="lead">${t.seconds ? `The lesson lasted ${clock(t.seconds)}.` : "Your partner did not join, so no lesson credit was used."}</p><p class="row">${Lobby.running ? `<a class="btn hot" href="#live">Back to the live room</a>` : `<a class="btn hot" href="#dashboard">Back to dashboard</a>`}<button class="btn" data-act="rejoin">Rejoin lesson</button></p></section>`;
       };
     };
+    // Both sides already agreed to the call, so skip the preparation screen.
+    if (autoJoin === id && Store.get().user) { autoJoin = ""; join(Store.get().user.name.slice(0, 40), role()); }
   };
 
   // ---------- Actions ----------
   const actions = {
     close: () => dialog.close(),
     signin: () => { pending = null; signIn(); },
-    signout: () => { Store.signOut(); shell(); go("home"); },
+    call: d => callTutor(d.id),
+    accept: () => acceptCall(),
+    offline: () => { Lobby.stop(); toast("You are offline now."); go("dashboard"); },
+    signout: () => { Lobby.stop(); Store.signOut(); shell(); go("home"); },
     focus: d => { focus = d.focus; if (location.hash === "#tutors") tutors(); },
     book: d => bookDialog(d.id),
     day: d => bookDialog(d.id, +d.d),
@@ -278,6 +459,9 @@
     rejoin: () => render(),
     retest: () => test(),
     deck: d => { deckId = d.id; cards(); },
+    view: d => viewDoc(d.id),
+    teachas: d => setTeacher(d.id),
+    deldoc: async (d) => { try { await Docs.remove(d.id); toast("Document deleted."); } catch { toast("The document could not be deleted."); } render(); },
     corp: () => { $("#l-topic").value = "Team quote"; $("#bilgi").scrollIntoView(); $("#l-name").focus({ preventScroll: true }); },
     buy: d => {
       const p = CONFIG.packages.find(x => x.id === d.id);
@@ -288,7 +472,7 @@
   document.addEventListener("click", e => {
     const el = e.target.closest("[data-act]");
     if (el) actions[el.dataset.act](el.dataset);
-    if (e.target.closest("dialog a")) dialog.close();
+    if (e.target.closest("dialog a:not([target],[download])")) dialog.close();
   });
 
   document.addEventListener("submit", async e => {
@@ -297,11 +481,13 @@
     e.preventDefault();
     const form = e.target, v = Object.fromEntries(new FormData(form));
     if (kind === "signin") {
-      Store.signIn(v.name.trim(), v.email.trim().toLowerCase());
+      Lobby.stop();
+      Store.signIn({ name: v.name.trim(), email: v.email.trim().toLowerCase(), role: v.role, tutorId: v.role === "tutor" ? v.tutorId : "" });
+      if (v.role === "tutor") setTeacher(v.tutorId);
       shell();
       dialog.close();
       const next = pending; pending = null;
-      if (next) next(); else go("dashboard");
+      if (next) next(); else go("live");
     }
     if (kind === "lead") {
       if (!CONFIG.contactEndpoint) {
@@ -322,7 +508,7 @@
   });
 
   // ---------- Router ----------
-  const views = { home, tutors, packages, test, cards, dashboard: panel };
+  const views = { home, live: liveRoom, tutors, packages, test, cards, teach, dashboard: panel };
   function render() {
     if (cleanup) cleanup();
     cleanup = null;
@@ -334,5 +520,6 @@
     scrollTo(0, 0);
   }
   addEventListener("hashchange", render);
-  render();
+  // Uploaded documents load from disk first, so counts are right on the first paint.
+  Docs.ready.then(render);
 })();

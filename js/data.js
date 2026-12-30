@@ -12,6 +12,18 @@ window.DATA = {
     { id: "t6", name: "Sample Tutor F", from: "Ireland", focus: ["everyday"], bio: "Open conversation about news and travel.", hours: [8, 9, 21, 22], off: [3] }
   ],
 
+  // Documents every visitor can open. Put the file in materials/ and add a line here.
+  // PDF, images, text and audio open on the page, other types download.
+  materials: [
+    { tutorId: "t1", title: "Phrases for meetings", file: "materials/meeting-phrases.html" },
+    { tutorId: "t1", title: "Job interview practice", file: "materials/interview-questions.html" },
+    { tutorId: "t2", title: "Tell a story in five steps", file: "materials/picture-story.html" },
+    { tutorId: "t3", title: "Two-minute talk practice", file: "materials/speaking-part-two.html" },
+    { tutorId: "t4", title: "Explain a system simply", file: "materials/explaining-a-system.html" },
+    { tutorId: "t5", title: "Your first conversation", file: "materials/first-lesson.html" },
+    { tutorId: "t6", title: "Travel talk", file: "materials/travel-talk.html" }
+  ],
+
   // Hero timeline: who = s (student) or t (tutor), from / to in minutes.
   timeline: [
     { who: "t", from: 0, to: 1.2, text: "What did you do last weekend?" },
