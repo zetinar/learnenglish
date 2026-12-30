@@ -60,6 +60,7 @@ Uploads take PDF, Word, PowerPoint, Excel, images, text and MP3, up to 20 MB eac
 | `js/lobby.js` | Live room: who is online, calls between student and tutor |
 | `js/room.js` | WebRTC lesson room and speaking share measurement |
 | `js/app.js` | Pages and routing |
+| `img/` | Zetinar logo and browser tab icon |
 | `js/theme.js` | Light and dark mode |
 | `css/style.css` | Styling, with the colours of both themes at the top |
 
