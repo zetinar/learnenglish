@@ -60,7 +60,8 @@ Uploads take PDF, Word, PowerPoint, Excel, images, text and MP3, up to 20 MB eac
 | `js/lobby.js` | Live room: who is online, calls between student and tutor |
 | `js/room.js` | WebRTC lesson room and speaking share measurement |
 | `js/app.js` | Pages and routing |
-| `css/style.css` | Styling |
+| `js/theme.js` | Light and dark mode |
+| `css/style.css` | Styling, with the colours of both themes at the top |
 
 ## Limits of this draft
 
@@ -72,4 +73,4 @@ Uploads take PDF, Word, PowerPoint, Excel, images, text and MP3, up to 20 MB eac
 - **Network:** The shared servers that ship with PeerJS are used, with no guarantee. For real use, add your own TURN server to `iceServers`.
 - **Legal texts:** Add a privacy notice (KVKK in Turkey) and terms before collecting real user data.
 
-Third party: PeerJS (MIT) and the Onest typeface (OFL). Licences are in their folders.
+Third party: PeerJS (MIT) and the Plus Jakarta Sans typeface (OFL). Licences are in their folders.

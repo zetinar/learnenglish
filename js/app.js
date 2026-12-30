@@ -4,7 +4,7 @@
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const main = $("#main"), dialog = $("#dialog"), toastEl = $("#toast");
-  const money = n => new Intl.NumberFormat("en-GB", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(n);
+  const money = n => new Intl.NumberFormat("en-GB", { style: "currency", currency: "TRY", currencyDisplay: "narrowSymbol", maximumFractionDigits: 0 }).format(n);
   const when = t => new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(t);
   const clock = s => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
   const tutor = id => DATA.tutors.find(t => t.id === id) || { name: "Tutor" };
@@ -45,6 +45,25 @@
     openDialog(`<h2>${title}</h2><div class="viewer">${body}</div><p class="row">${d.file ? `<a class="btn" href="${url}" target="_blank" rel="noopener">Open in a new tab</a>` : `<a class="btn" href="${url}" download="${esc(d.name)}">Download</a>`}${d.tutorId && !inRoom && location.hash === "#tutors" ? `<button class="btn" data-act="book" data-id="${d.tutorId}">Back to times</button>` : ""}</p>`, true);
   };
 
+  // ---------- Drawings ----------
+  // Simple portraits, one look per tutor profile. Replace with photos later.
+  const LOOKS = [
+    ["#f2c7a5", "#5b3a26", "#0a7a4b", 0], ["#d99f74", "#1f1a1a", "#ff7f1f", 1], ["#8d5a3b", "#1c1513", "#f5b32e", 2],
+    ["#f0c09a", "#b5622a", "#23608f", 3], ["#e6b18a", "#33231c", "#c9473a", 1], ["#f7d3b8", "#c98a3c", "#0a7a4b", 0], ["#e3a982", "#2b1d18", "#ff7f1f", 3]
+  ];
+  const HAIR = [
+    c => `<path fill="${c}" d="M24 48c-3-24 8-35 26-35s29 11 26 35c-3-9-8-15-14-18-9 6-24 6-32 3-3 4-5 9-6 15z"/>`,
+    c => `<path fill="${c}" d="M22 76c-6-44 4-64 28-64s34 20 28 64c-8 3-12-1-12-8 6-14 3-28-3-36-9 5-19 6-26 4-6 9-8 20-3 32 0 7-4 11-12 8z"/>`,
+    c => `<g fill="${c}"><circle cx="32" cy="27" r="12"/><circle cx="45" cy="19" r="12"/><circle cx="59" cy="20" r="12"/><circle cx="69" cy="30" r="11"/><path d="M25 42c4-14 46-14 50 0l-2-14H28z"/></g>`,
+    c => `<path fill="${c}" d="M25 46c-4-20 6-33 27-32 17 1 26 12 23 32-2-6-4-9-7-12-14 2-26-1-33-7-4 6-8 11-10 19z"/>`
+  ];
+  const portrait = n => {
+    const [skin, hair, shirt, cut] = LOOKS[n % LOOKS.length];
+    return `<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="${shirt}" d="M10 104c0-22 16-30 40-30s40 8 40 30z"/><path fill="${skin}" d="M41 62h18v14c0 9-18 9-18 0z"/>${cut === 1 ? HAIR[1](hair) : ""}<ellipse cx="50" cy="46" rx="22" ry="25" fill="${skin}"/>${cut === 1 ? `<path fill="${hair}" d="M27 44c0-20 10-28 23-28s23 8 23 28c-4-8-8-12-12-14-9 5-18 5-24 2-5 3-8 7-10 12z"/>` : HAIR[cut](hair)}<g fill="#10302a"><circle cx="42" cy="48" r="2.4"/><circle cx="58" cy="48" r="2.4"/></g><path d="M42 57c4 6 12 6 16 0z" fill="#fff"/><path d="M42 57c4 6 12 6 16 0" fill="none" stroke="#10302a" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+  };
+  const face = id => { const n = Math.max(0, DATA.tutors.findIndex(t => t.id === id)); return `<div class="face${n % 2 ? " warm" : ""}">${portrait(n)}</div>`; };
+  const leaf = (a, b, c) => `<svg class="leaf" viewBox="0 0 300 220" aria-hidden="true"><path fill="${a}" d="M20 220C10 120 60 40 150 10c20 90-20 170-130 210z"/><path fill="${b}" d="M40 220c20-90 90-140 190-130-20 80-90 130-190 130z"/><path fill="${c}" d="M60 220c40-50 120-70 230-30-60 40-150 50-230 30z"/><g fill="none" stroke="#ffffff59" stroke-width="3" stroke-linecap="round"><path d="M24 214C50 140 90 80 142 28"/><path d="M50 214c50-40 110-80 168-112"/></g></svg>`;
+
   // ---------- Shell ----------
   const shell = () => {
     const { user } = Store.get();
@@ -53,6 +72,7 @@
       <nav aria-label="Main menu">
         <a href="#live">Live room</a><a href="#tutors">Tutors</a><a href="#packages">Packages</a><a href="#test">Level test</a><a href="#cards">Flashcards</a>${user && role() === "tutor" ? `<a href="#teach">My documents</a>` : ""}
       </nav>
+      <button class="theme" data-act="theme" aria-label="${Theme.dark ? "Switch to light mode" : "Switch to dark mode"}" title="${Theme.dark ? "Light mode" : "Dark mode"}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">${Theme.dark ? `<circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>` : `<path fill="currentColor" d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>`}</svg></button>
       ${user ? `<a class="btn small" href="#dashboard">Dashboard</a>` : `<button class="btn small" data-act="signin">Log in / Sign up</button>`}`;
     $("#foot").innerHTML = `
       <div class="wrap"><strong>${esc(CONFIG.brand)} ${esc(CONFIG.product)}</strong>
@@ -67,16 +87,20 @@
     const lane = who => DATA.timeline.map((b, i) => b.who === who
       ? `<button class="blk ${who}" data-i="${i}" style="left:${b.from * 5}%;width:${(b.to - b.from) * 5}%" aria-label="Minute ${b.from}: ${esc(b.text)}"></button>` : "").join("");
     main.innerHTML = `
-    <section class="hero"><div class="wrap">
+    <section class="hero">${leaf("#23a866", "#0b5637", "#ff7f1f")}${leaf("#ff7f1f", "#23a866", "#0b5637")}<div class="wrap">
+      <div><p class="pill"><i></i>Live lessons, one tutor, one student</p>
       <h1>A 20-minute lesson where you do most of the talking</h1>
       <p class="lead">One-on-one English speaking lessons over video. See live how much each of you is speaking.</p>
-      <p class="row"><a class="btn hot" href="#live">See who is live now</a><a class="btn line" href="#tutors">Book a lesson</a><a class="btn line" href="#test">Check your level</a></p>
-      <figure class="score" aria-label="Sample lesson timeline">
+      <p class="row"><a class="btn hot" href="#live">See who is live now</a><a class="btn line" href="#tutors">Book a lesson</a></p>
+      <ul class="ticks"><li>First lesson free</li><li>Nothing to install</li><li>Worksheets included</li></ul></div>
+      <figure class="score" aria-label="Sample lesson timeline"><div class="bar3" aria-hidden="true"><i></i><i></i><i></i><span>Sample lesson</span></div><div class="in">
+        <div class="tiles" aria-hidden="true"><div data-tile="s"><span>You</span>${portrait(6)}</div><div data-tile="t"><span>Tutor</span>${portrait(1)}</div></div>
         <blockquote id="say" lang="en"></blockquote>
         <div class="lanes"><span>You</span><div class="lane">${lane("s")}</div><span>Tutor</span><div class="lane">${lane("t")}</div><span></span><div class="ruler"><b>0 min</b><b>5</b><b>10</b><b>15</b><b>20 min</b></div></div>
-        <figcaption>Sample lesson. The student speaks ${Math.round(share * 100)}% of the time. Select a block to read that moment.</figcaption>
-      </figure>
+        <figcaption>The student speaks ${Math.round(share * 100)}% of the time here. Select a block to read that moment.</figcaption>
+      </div></figure>
     </div></section>
+    <section class="wrap stats" aria-label="At a glance"><dl><div><dt>minutes per lesson</dt><dd>${CONFIG.lessonMinutes}</dd></div><div><dt>tutor to student</dt><dd>1:1</dd></div><div><dt>free worksheets</dt><dd>${DATA.materials.length}</dd></div><div><dt>apps to install</dt><dd>0</dd></div></dl></section>
 
     <section class="wrap steps"><h2>Three steps to your first lesson</h2><ol>
       <li><h3>Pick a tutor and a time</h3><p>Filter by your goal and book an open slot in the next seven days.</p></li>
@@ -84,7 +108,7 @@
       <li><h3>Track your speaking share</h3><p>After each lesson your share is saved to your dashboard. The goal is to speak a little longer every time.</p></li>
     </ol></section>
 
-    <section class="band"><div class="wrap two">
+    <section class="band">${leaf("#0a7a4b", "#23a866", "#ffd3a6")}<div class="wrap two">
       <div><h2>Practise words between lessons</h2><p>Flip a card and hear how it sounds. The ones you miss come back.</p><a class="btn" href="#cards">Start flashcards</a></div>
       <div class="peek" aria-hidden="true"><b lang="en">to figure out</b><span>to understand or solve</span><em lang="en">I can't figure out this map.</em></div>
     </div></section>
@@ -107,7 +131,7 @@
 
     // Play the sample dialogue until the visitor picks a block.
     let i = 0;
-    const show = n => { i = n; const b = DATA.timeline[n]; $("#say").textContent = b.text; $("#say").className = b.who; $$(".blk").forEach(x => x.classList.toggle("on", +x.dataset.i === n)); };
+    const show = n => { i = n; const b = DATA.timeline[n]; $("#say").textContent = b.text; $("#say").className = b.who; $$(".blk").forEach(x => x.classList.toggle("on", +x.dataset.i === n)); $$("[data-tile]").forEach(x => x.classList.toggle("on", x.dataset.tile === b.who)); };
     show(3);
     const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
     const timer = calm ? 0 : setInterval(() => show((i + 1) % DATA.timeline.length), 3200);
@@ -121,7 +145,7 @@
     const list = DATA.tutors.filter(t => !focus || t.focus.includes(focus));
     main.innerHTML = `<section class="wrap page"><h1>Tutors</h1><p class="lead">These profiles are samples. Times are shown in your own time zone.</p>
       <div class="chips" role="group" aria-label="Filter by goal"><button data-act="focus" data-focus="" aria-pressed="${!focus}">All</button>${Object.entries(DATA.focuses).map(([k, v]) => `<button data-act="focus" data-focus="${k}" aria-pressed="${focus === k}">${v}</button>`).join("")}</div>
-      <div class="people">${list.map(t => `<article><div class="face f${t.id}" aria-hidden="true">${esc(t.name.slice(-1))}</div><h2>${esc(t.name)}</h2><p class="mute">${esc(t.from)}</p><p>${esc(t.bio)}</p><p class="tags">${t.focus.map(f => DATA.focuses[f]).join(", ")}</p><div class="row"><button class="btn" data-act="book" data-id="${t.id}">Choose a time</button><button class="btn plain" data-act="book" data-id="${t.id}">${Docs.forTutor(t.id).length} document${Docs.forTutor(t.id).length === 1 ? "" : "s"}</button></div></article>`).join("")}</div></section>`;
+      <div class="people">${list.map(t => `<article>${face(t.id)}<h2>${esc(t.name)}</h2><p class="mute">${esc(t.from)}</p><p>${esc(t.bio)}</p><p class="tags">${t.focus.map(f => DATA.focuses[f]).join(", ")}</p><div class="row"><button class="btn" data-act="book" data-id="${t.id}">Choose a time</button><button class="btn plain" data-act="book" data-id="${t.id}">${Docs.forTutor(t.id).length} document${Docs.forTutor(t.id).length === 1 ? "" : "s"}</button></div></article>`).join("")}</div></section>`;
   };
 
   const slots = (t, day) => t.off.includes(day.getDay()) ? [] : t.hours.flatMap(h => [0, 30].map(m => new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m).getTime()))
@@ -271,7 +295,7 @@
     $("#net").textContent = on ? `You are online as ${user.name}, ${role()}` : Lobby.state === "offline" ? "Can't reach the live room, trying again" : "Connecting to the live room";
     const tutors = Lobby.others.filter(m => m.role === "tutor"), students = Lobby.others.filter(m => m.role !== "tutor");
     const badge = m => `<span class="badge ${m.status === "busy" ? "busy" : ""}">${m.status === "busy" ? "In a lesson" : "Online"}</span>`;
-    const card = m => { const t = DATA.tutors.find(x => x.id === m.tutorId); return `<article><div class="row"><div class="face f${t ? t.id : ""}" aria-hidden="true">${esc(m.name.slice(0, 1).toUpperCase())}</div>${badge(m)}</div><h3>${esc(m.name)}</h3><p class="mute">${esc(t ? t.from : "Tutor")}</p><p>${esc(t ? t.bio : "")}</p>${role() === "student" ? `<button class="btn hot" data-act="call" data-id="${esc(m.id)}"${m.status === "busy" ? " disabled" : ""}>Connect now</button>` : ""}</article>`; };
+    const card = m => { const t = DATA.tutors.find(x => x.id === m.tutorId); return `<article><div class="row">${face(m.tutorId)}${badge(m)}</div><h3>${esc(m.name)}</h3><p class="mute">${esc(t ? t.from : "Tutor")}</p><p>${esc(t ? t.bio : "")}</p>${role() === "student" ? `<button class="btn hot" data-act="call" data-id="${esc(m.id)}"${m.status === "busy" ? " disabled" : ""}>Connect now</button>` : ""}</article>`; };
     const html = !on ? "" : `<h2>Tutors online</h2>${tutors.length ? `<div class="people">${tutors.map(card).join("")}</div>` : `<p>${role() === "tutor" ? "No other tutors are online." : "No tutor is online right now. This list updates by itself."}</p>`}
       <h2>Students online</h2>${students.length ? `<ul class="docs">${students.map(m => `<li class="folk"><b>${esc(m.name)}</b>${badge(m)}</li>`).join("")}</ul>` : "<p>No other students are online.</p>"}`;
     if ($("#folk").dataset.html !== html) { $("#folk").dataset.html = html; $("#folk").innerHTML = html; }
@@ -447,6 +471,7 @@
     signin: () => { pending = null; signIn(); },
     call: d => callTutor(d.id),
     accept: () => acceptCall(),
+    theme: () => { Theme.toggle(); shell(); markPage(); $(".theme").focus(); },
     offline: () => { Lobby.stop(); toast("You are offline now."); go("dashboard"); },
     signout: () => { Lobby.stop(); Store.signOut(); shell(); go("home"); },
     focus: d => { focus = d.focus; if (location.hash === "#tutors") tutors(); },
@@ -509,6 +534,7 @@
 
   // ---------- Router ----------
   const views = { home, live: liveRoom, tutors, packages, test, cards, teach, dashboard: panel };
+  function markPage() { $$("#top nav a").forEach(a => { if (a.hash === location.hash) a.setAttribute("aria-current", "page"); }); }
   function render() {
     if (cleanup) cleanup();
     cleanup = null;
@@ -516,7 +542,7 @@
     const h = location.hash.slice(1), lesson = h.match(/^lesson-([a-z0-9]{6,32})$/);
     shell();
     if (lesson) room(lesson[1]); else (views[h] || home)();
-    $$("#top nav a").forEach(a => { if (a.hash === `#${h}`) a.setAttribute("aria-current", "page"); });
+    markPage();
     scrollTo(0, 0);
   }
   addEventListener("hashchange", render);

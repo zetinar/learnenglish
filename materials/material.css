@@ -1,4 +1,4 @@
-@font-face{font-family:Onest;src:url(../fonts/onest-latin-wght-normal.woff2) format("woff2");font-weight:100 900}
-body{color-scheme:light;background:#fff;color:#17183a;font:17px/1.6 Onest,system-ui,sans-serif;max-width:680px;margin:0 auto;padding:28px 24px 48px}
-h1{font-size:32px;line-height:1.1;margin:0 0 12px;padding-top:16px;border-top:8px solid #ff7a45}h2{font-size:20px;margin:28px 0 8px;color:#3444c4}
-ul{list-style:none;margin:0;padding:0}li{padding:10px 0 10px 32px;border-bottom:1px solid #d9dbea;position:relative}li::before{content:"";position:absolute;left:0;top:15px;width:14px;height:14px;border:2px solid #3444c4;border-radius:4px}
+@font-face{font-family:"Plus Jakarta Sans";src:url(../fonts/plus-jakarta-sans-latin-wght-normal.woff2) format("woff2");font-weight:100 900}
+body{color-scheme:light;background:#fff;color:#10302a;font:17px/1.6 "Plus Jakarta Sans",system-ui,sans-serif;max-width:680px;margin:0 auto;padding:28px 24px 48px}
+h1{font-size:32px;line-height:1.1;margin:0 0 12px;padding-top:16px;border-top:8px solid #ff7f1f}h2{font-size:20px;margin:28px 0 8px;color:#0a7a4b}
+ul{list-style:none;margin:0;padding:0}li{padding:10px 0 10px 32px;border-bottom:1px solid #d3e6da;position:relative}li::before{content:"";position:absolute;left:0;top:15px;width:14px;height:14px;border:2px solid #0a7a4b;border-radius:4px}
