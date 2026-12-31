@@ -67,9 +67,10 @@ main:has(>.page){background:radial-gradient(circle at 100% 0,var(--mint) 0 190px
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 24px}
 .chips button,.slots button,.opts button{min-height:44px;padding:0 16px;border:1.5px solid var(--field);border-radius:10px;background:var(--card);color:var(--ink);font:550 15px "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer}
 .chips button:hover,.slots button:hover,.opts button:hover{background:var(--pale)}.chips [aria-pressed=true]{background:var(--ink)!important;border-color:var(--ink);color:var(--card)}
+.star{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:36px;align-items:center;margin-bottom:28px;padding:28px;border-radius:24px;background:#0a7a4b;color:#fff}.star img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:18px;border:5px solid var(--hot)}.star h2{margin:14px 0 0;font-size:clamp(30px,4vw,42px)}.star .ticks{margin:12px 0 18px}.star p{max-width:68ch}.star .badge{display:inline-block;margin:0;background:var(--hot);color:var(--deep)}
 .people{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:20px}
 .people article{background:var(--card);transition:box-shadow .2s,transform .2s;border:1.5px solid var(--line);border-radius:20px;padding:22px;display:flex;flex-direction:column;align-items:flex-start}.people article:hover{box-shadow:0 14px 34px #10302a1f;transform:translateY(-3px)}.people h2{font-size:21px;margin:16px 0 2px}.people p{margin-bottom:8px}.people .btn{margin-top:auto}.tags{font-size:14px;color:var(--mute);padding-bottom:8px}
-.face{flex:none;width:84px;height:84px;border-radius:50% 50% 50% 14px;overflow:hidden;background:#c4f1d6}.face svg{display:block;width:100%;height:100%}.face.warm{background:#ffe0bd}
+.face{flex:none;width:84px;height:84px;border-radius:50% 50% 50% 14px;overflow:hidden;background:#c4f1d6}.face img{display:block;width:100%;height:100%;object-fit:cover}.face svg{display:block;width:100%;height:100%}.face.warm{background:#ffe0bd}
 .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}.slots p{grid-column:1/-1}
 .packs article{display:grid;grid-template-columns:1.1fr 2fr 1fr auto;gap:28px;align-items:center;padding:26px 0;border-top:1.5px solid var(--line)}.packs h2,.packs p{margin:0}
 .bar{display:flex;align-items:center;gap:10px}.bar i{height:32px;background:var(--hot);border-radius:8px;flex:0 1 auto}.bar b{white-space:nowrap}
@@ -115,7 +116,7 @@ dialog.wide{width:min(860px,calc(100vw - 32px))}.viewer{margin-bottom:16px}.view
 
 @media(max-width:940px){
 .top{flex-wrap:wrap;gap:4px 16px;padding-inline:16px}.theme{margin-left:auto}.top .theme+.btn{margin-left:-6px}.top nav{order:3;width:100%;margin:0 -12px;overflow-x:auto}.top nav a{padding:10px 9px;font-size:15px}
-.mark{height:32px}.top{column-gap:10px!important}.hero{padding-top:36px}.hero .leaf+.leaf{width:120px;right:-40px;top:-30px}.top nav a{padding-inline:7px!important}.hero .wrap{grid-template-columns:minmax(0,1fr);gap:34px}.stats dl{grid-template-columns:1fr 1fr;gap:18px 0}.stats div:nth-child(3){border-left:0}main:has(>.page){background:radial-gradient(circle at 100% 0,var(--mint) 0 96px,transparent 97px)}
+.mark{height:32px}.top{column-gap:10px!important}.star{grid-template-columns:minmax(0,1fr);gap:22px;padding:20px}.star img{max-width:300px}.hero{padding-top:36px}.hero .leaf+.leaf{width:120px;right:-40px;top:-30px}.top nav a{padding-inline:7px!important}.hero .wrap{grid-template-columns:minmax(0,1fr);gap:34px}.stats dl{grid-template-columns:1fr 1fr;gap:18px 0}.stats div:nth-child(3){border-left:0}main:has(>.page){background:radial-gradient(circle at 100% 0,var(--mint) 0 96px,transparent 97px)}
 .steps ol,.two,.duo,.lobby{grid-template-columns:minmax(0,1fr)}.steps,.ask{padding-block:52px}.duo{padding-top:52px}
 .packs article{grid-template-columns:1fr auto;gap:14px}.packs .bar{grid-column:1/-1;order:-1}.packs .btn{grid-column:1/-1}.packs article>div:first-child{order:-2;grid-column:1/-1}
 .hist{grid-template-columns:1fr 52px}.hist span{grid-column:1/-1}

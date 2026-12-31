@@ -61,7 +61,7 @@
     const [skin, hair, shirt, cut] = LOOKS[n % LOOKS.length];
     return `<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="${shirt}" d="M10 104c0-22 16-30 40-30s40 8 40 30z"/><path fill="${skin}" d="M41 62h18v14c0 9-18 9-18 0z"/>${cut === 1 ? HAIR[1](hair) : ""}<ellipse cx="50" cy="46" rx="22" ry="25" fill="${skin}"/>${cut === 1 ? `<path fill="${hair}" d="M27 44c0-20 10-28 23-28s23 8 23 28c-4-8-8-12-12-14-9 5-18 5-24 2-5 3-8 7-10 12z"/>` : HAIR[cut](hair)}<g fill="#10302a"><circle cx="42" cy="48" r="2.4"/><circle cx="58" cy="48" r="2.4"/></g><path d="M42 57c4 6 12 6 16 0z" fill="#fff"/><path d="M42 57c4 6 12 6 16 0" fill="none" stroke="#10302a" stroke-width="1.6" stroke-linecap="round"/></svg>`;
   };
-  const face = id => { const n = Math.max(0, DATA.tutors.findIndex(t => t.id === id)); return `<div class="face${n % 2 ? " warm" : ""}">${portrait(n)}</div>`; };
+  const face = id => { const t = DATA.tutors.find(x => x.id === id); if (t?.photo) return `<div class="face"><img src="${esc(t.photo)}" alt=""></div>`; const n = Math.max(0, DATA.tutors.findIndex(t => t.id === id)); return `<div class="face${n % 2 ? " warm" : ""}">${portrait(n)}</div>`; };
   const leaf = (a, b, c) => `<svg class="leaf" viewBox="0 0 300 220" aria-hidden="true"><path fill="${a}" d="M20 220C10 120 60 40 150 10c20 90-20 170-130 210z"/><path fill="${b}" d="M40 220c20-90 90-140 190-130-20 80-90 130-190 130z"/><path fill="${c}" d="M60 220c40-50 120-70 230-30-60 40-150 50-230 30z"/><g fill="none" stroke="#ffffff59" stroke-width="3" stroke-linecap="round"><path d="M24 214C50 140 90 80 142 28"/><path d="M50 214c50-40 110-80 168-112"/></g></svg>`;
 
   // The Zetinar logo in its own colours: navy #000066 and white #f7f7f7. They swap places on dark backgrounds.
@@ -81,7 +81,7 @@
       <div class="wrap"><div class="footlogo">${logo}<span>${esc(CONFIG.product)}</span></div>
       <nav aria-label="Footer menu"><a href="#live">Live room</a><a href="#tutors">Tutors</a><a href="#packages">Packages</a><a href="#test">Level test</a><a href="#cards">Flashcards</a><a href="#dashboard">Dashboard</a><a href="#teach">For tutors</a>
       ${CONFIG.whatsapp ? `<a href="https://wa.me/${encodeURIComponent(CONFIG.whatsapp)}" rel="noopener">WhatsApp</a>` : ""}</nav>
-      <p>Draft version. Tutors and prices are samples, and no payment is taken.</p></div>`;
+      <p>Draft version. Sample tutors and prices are placeholders, and no payment is taken.</p></div>`;
   };
 
   // ---------- Home ----------
@@ -146,9 +146,11 @@
   let focus = "";
   const tutors = () => {
     const list = DATA.tutors.filter(t => !focus || t.focus.includes(focus));
-    main.innerHTML = `<section class="wrap page"><h1>Tutors</h1><p class="lead">These profiles are samples. Times are shown in your own time zone.</p>
+    const docsButton = t => { const n = Docs.forTutor(t.id).length; return n ? `<button class="btn plain" data-act="book" data-id="${t.id}">${n} document${n === 1 ? "" : "s"}</button>` : ""; };
+    const star = t => `<article class="star"><img src="${esc(t.photo)}" alt="Portrait of ${esc(t.name)}" width="480" height="480"><div><p class="badge">Featured tutor</p><h2>${esc(t.name)}</h2><ul class="ticks">${t.facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul>${t.about.map(p => `<p>${esc(p)}</p>`).join("")}<div class="row"><button class="btn hot" data-act="book" data-id="${t.id}">Choose a time</button>${docsButton(t)}</div></div></article>`;
+    main.innerHTML = `<section class="wrap page"><h1>Tutors</h1><p class="lead">Times are shown in your own time zone. Profiles named Sample Tutor are placeholders.</p>
       <div class="chips" role="group" aria-label="Filter by goal"><button data-act="focus" data-focus="" aria-pressed="${!focus}">All</button>${Object.entries(DATA.focuses).map(([k, v]) => `<button data-act="focus" data-focus="${k}" aria-pressed="${focus === k}">${v}</button>`).join("")}</div>
-      <div class="people">${list.map(t => `<article>${face(t.id)}<h2>${esc(t.name)}</h2><p class="mute">${esc(t.from)}</p><p>${esc(t.bio)}</p><p class="tags">${t.focus.map(f => DATA.focuses[f]).join(", ")}</p><div class="row"><button class="btn" data-act="book" data-id="${t.id}">Choose a time</button><button class="btn plain" data-act="book" data-id="${t.id}">${Docs.forTutor(t.id).length} document${Docs.forTutor(t.id).length === 1 ? "" : "s"}</button></div></article>`).join("")}</div></section>`;
+      ${list.filter(t => t.featured).map(star).join("")}<div class="people">${list.filter(t => !t.featured).map(t => `<article>${face(t.id)}<h2>${esc(t.name)}</h2><p class="mute">${esc(t.from)}</p><p>${esc(t.bio)}</p><p class="tags">${t.focus.map(f => DATA.focuses[f]).join(", ")}</p><div class="row"><button class="btn" data-act="book" data-id="${t.id}">Choose a time</button>${docsButton(t)}</div></article>`).join("")}</div></section>`;
   };
 
   const slots = (t, day) => t.off.includes(day.getDay()) ? [] : t.hours.flatMap(h => [0, 30].map(m => new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m).getTime()))

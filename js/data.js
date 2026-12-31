@@ -9,7 +9,16 @@ window.DATA = {
     { id: "t3", name: "Sample Tutor C", from: "South Africa", focus: ["exam", "everyday"], bio: "Timed practice for the speaking section.", hours: [12, 13, 20, 21, 22], off: [6] },
     { id: "t4", name: "Sample Tutor D", from: "Canada", focus: ["business", "exam"], bio: "Clear, concise speaking for technical teams.", hours: [18, 19, 20, 21], off: [0, 6] },
     { id: "t5", name: "Sample Tutor E", from: "Türkiye", focus: ["everyday", "kids"], bio: "Beginner lessons at a comfortable pace.", hours: [10, 11, 14, 15, 16], off: [0] },
-    { id: "t6", name: "Sample Tutor F", from: "Ireland", focus: ["everyday"], bio: "Open conversation about news and travel.", hours: [8, 9, 21, 22], off: [3] }
+    { id: "t6", name: "Sample Tutor F", from: "Ireland", focus: ["everyday"], bio: "Open conversation about news and travel.", hours: [8, 9, 21, 22], off: [3] },
+    // featured: shown first on a wide card. Hours are placeholders until Andrei confirms them.
+    { id: "andrei", name: "Andrei Dela", featured: true, photo: "img/andrei-dela.jpg", from: "ESL teacher", focus: ["everyday", "kids"],
+      bio: "Speaking, grammar and pronunciation for all ages and levels.",
+      facts: ["7 years of experience", "TEFL and TESOL certified", "All ages and levels"],
+      about: [
+        "Hello! I'm Teacher Andrei, an ESL teacher with 7 years of experience and TEFL–TESOL certifications. I have taught students of all ages and levels, focusing on speaking, grammar, pronunciation, and conversational fluency.",
+        "My interactive and engaging classes are tailored to each learner's goals, and I aim to make English learning fun, practical, and confidence-building. I create a supportive environment where students feel comfortable expressing themselves and improving at their own pace.",
+        "I look forward to helping you become a more confident and effective English speaker."
+      ], hours: [18, 19, 20, 21], off: [0] }
   ],
 
   // Documents every visitor can open. Put the file in materials/ and add a line here.
